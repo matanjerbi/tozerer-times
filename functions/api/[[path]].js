@@ -2,7 +2,7 @@
 // Every data query is scoped to the user resolved from the session token,
 // so a user can never read or write another user's data.
 
-const SESSION_DAYS = 180;
+const SESSION_DAYS = 365;
 const PBKDF2_ITER = 100000;
 const MAX_DATA_BYTES = 1_000_000;
 
@@ -49,7 +49,14 @@ async function getUser(request, env) {
     'SELECT u.id, u.username, u.display_name, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?'
   ).bind(await sha256(m[1])).first();
   if (!row || row.expires_at < Date.now()) return null;
-  return { ...row, tokenHash: await sha256(m[1]) };
+  const tokenHash = await sha256(m[1]);
+  // Sliding expiry: every use (at most once a day) pushes expiry a full period forward,
+  // so a user who opens the app now and then stays signed in indefinitely.
+  const now = Date.now();
+  if (row.expires_at - now < SESSION_DAYS * 864e5 - 864e5) {
+    await env.DB.prepare('UPDATE sessions SET expires_at = ? WHERE token_hash = ?').bind(now + SESSION_DAYS * 864e5, tokenHash).run();
+  }
+  return { ...row, tokenHash };
 }
 
 async function readBody(request) {
