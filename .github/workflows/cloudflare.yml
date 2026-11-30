@@ -26,7 +26,7 @@ jobs:
         if: steps.chk.outputs.ok == 'true'
         run: |
           mkdir -p dist
-          cp -r index.html app.js sw.js manifest.webmanifest icons dist/
+          cp -r index.html app.js admin.js sw.js manifest.webmanifest icons dist/
       - name: Create project (first time only)
         if: steps.chk.outputs.ok == 'true'
         run: npx --yes wrangler@3 pages project create tozerer-times --production-branch main || true

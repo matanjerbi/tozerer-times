@@ -8,7 +8,7 @@ const DEFAULT_TYPES = [
   { id: 'trip',    name: 'טיול',          color: '#e08a1e', target: null },
   { id: 'other',   name: 'אחר',           color: '#7b8580', target: null },
 ];
-const DEFAULT_START = '2026-10-01', DEFAULT_END = '2027-08-02';
+const DEFAULT_START = '2026-10-11', DEFAULT_END = '2027-08-02';
 function defaultState() {
   // Default scholarship period (Tozeret HaAretz 2026–27)
   return {
@@ -21,7 +21,9 @@ function normalize(s) {
   const d = defaultState();
   if (!s || typeof s !== 'object') return d;
   // Users still on the old automatic default period move to the official one
-  if (s.settings && s.settings.start === '2026-10-01' && s.settings.end === '2027-09-30') s.settings.end = DEFAULT_END;
+  if (s.settings && s.settings.start === '2026-10-01' && (s.settings.end === '2027-09-30' || s.settings.end === '2027-08-02')) {
+    s.settings.start = DEFAULT_START; s.settings.end = DEFAULT_END;
+  }
   return {
     settings: { ...d.settings, ...(s.settings || {}), target: Number(s.settings?.target) > 0 ? Number(s.settings.target) : 240 },
     types: Array.isArray(s.types) && s.types.length ? s.types : d.types,
@@ -95,9 +97,17 @@ async function loadUserData() {
     if (auth) { setSync('err'); toast('אין חיבור – מוצגים הנתונים השמורים במכשיר'); }
   }
 }
+function applyAdmin() {
+  const on = !!auth?.user?.isAdmin;
+  $('admTab').classList.toggle('hidden', !on);
+  if (!on && currentView === 'adm') document.querySelector('nav.tabs button[data-view=cal]').click();
+}
+async function refreshMe() {
+  try { const { user } = await api('/me'); auth.user = user; localStorage.setItem(AUTH_KEY, JSON.stringify(auth)); applyAdmin(); } catch {}
+}
 function showAuth(show) { $('authScreen').classList.toggle('hidden', !show); }
 function logoutLocal() {
-  auth = null; localStorage.removeItem(AUTH_KEY);
+  auth = null; localStorage.removeItem(AUTH_KEY); applyAdmin();
   state = defaultState(); clearTimeout(syncTimer);
   showAuth(true);
 }
@@ -120,6 +130,7 @@ async function submitAuth(e) {
     const res = await api(authMode === 'login' ? '/login' : '/register', { method: 'POST', body: { username, password, displayName: $('aName').value.trim() } });
     auth = { token: res.token, user: res.user };
     localStorage.setItem(AUTH_KEY, JSON.stringify(auth));
+    applyAdmin();
     $('aPass').value = ''; $('aPass2').value = '';
     showAuth(false);
     await loadUserData();
@@ -539,7 +550,8 @@ document.querySelectorAll('nav.tabs button').forEach(b => b.addEventListener('cl
   currentView = b.dataset.view;
   document.querySelectorAll('nav.tabs button').forEach(x => x.classList.toggle('active', x === b));
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + currentView));
-  $('fab').classList.toggle('hidden', currentView === 'set');
+  $('fab').classList.toggle('hidden', currentView === 'set' || currentView === 'adm');
+  if (currentView === 'adm' && window.admin) window.admin.open();
   if (currentView === 'sum') renderSummary();
   if (currentView === 'set') renderSettings();
   if (currentView === 'cal') renderCal();
@@ -656,5 +668,5 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
 renderAll();
-if (auth?.token) { showAuth(false); loadUserData(); }
+if (auth?.token) { showAuth(false); applyAdmin(); loadUserData(); refreshMe(); }
 else showAuth(true);
