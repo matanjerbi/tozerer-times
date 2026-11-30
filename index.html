@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>שעות מלגה – תוצרת הארץ</title>
+<meta name="theme-color" content="#1f6f5c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="שעות מלגה">
+<style>
+  :root{
+    --bg:#f5f3ee; --card:#fff; --ink:#1d2421; --muted:#6b736f; --line:#e4e0d8;
+    --brand:#1f6f5c; --brand-soft:#dcefe8; --danger:#b3362b;
+    --t0:#2f7dd1; --t1:#1f9d6b; --t2:#8a5cd6; --t3:#e08a1e; --t4:#7b8580; --t5:#d14f7a; --t6:#3aa6a6; --t7:#a67c3a;
+    --radius:14px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#151a18; --card:#1f2623; --ink:#eef2ef; --muted:#9aa49f; --line:#2f3834; --brand:#4fbf9c; --brand-soft:#21382f; }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Arial,"Noto Sans Hebrew",sans-serif;-webkit-tap-highlight-color:transparent}
+  body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+  header{position:sticky;top:0;z-index:5;background:var(--brand);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;display:flex;align-items:center;gap:10px}
+  header h1{font-size:18px;margin:0;flex:1}
+  header .pill{background:rgba(255,255,255,.18);border-radius:999px;padding:4px 10px;font-size:13px;white-space:nowrap}
+  main{max-width:760px;margin:0 auto;padding:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin-bottom:14px}
+  .card h2{font-size:16px;margin:0 0 10px}
+  button{font:inherit;cursor:pointer}
+  .btn{border:0;border-radius:10px;padding:10px 14px;background:var(--brand);color:#fff;font-weight:600}
+  .btn.ghost{background:transparent;color:var(--brand);border:1px solid var(--brand)}
+  .btn.danger{background:transparent;color:var(--danger);border:1px solid var(--danger)}
+  .btn.small{padding:6px 10px;font-size:14px}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .grow{flex:1}
+  .muted{color:var(--muted)}
+  label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+  input,select,textarea{width:100%;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+  textarea{min-height:60px;resize:vertical}
+
+  /* nav */
+  nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:6;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+  nav.tabs button{flex:1;border:0;background:none;color:var(--muted);padding:10px 4px 8px;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:2px}
+  nav.tabs button .ic{font-size:20px;line-height:1}
+  nav.tabs button.active{color:var(--brand);font-weight:700}
+  .view{display:none}.view.active{display:block}
+
+  /* progress */
+  .progress{height:14px;background:var(--brand-soft);border-radius:999px;overflow:hidden;display:flex}
+  .progress > span{height:100%}
+  .big{font-size:30px;font-weight:800}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+  .stat{background:var(--bg);border-radius:10px;padding:8px;text-align:center}
+  .stat b{display:block;font-size:18px}
+  .stat small{color:var(--muted);font-size:12px}
+
+  /* calendar */
+  .cal-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+  .cal-head h2{flex:1;text-align:center;margin:0}
+  .navbtn{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;width:40px;height:40px;font-size:18px}
+  .navbtn:disabled{opacity:.35}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .seg button{border:0;background:var(--bg);color:var(--ink);padding:6px 12px;font-size:14px}
+  .seg button.on{background:var(--brand);color:#fff}
+  .grid7{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+  .dow{text-align:center;font-size:12px;color:var(--muted);padding:2px 0}
+  .day{position:relative;aspect-ratio:1/1.05;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:4px;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;font-size:14px}
+  .day.out{opacity:.3;pointer-events:none}
+  .day.empty{border:0;background:none;pointer-events:none}
+  .day.today{border:2px solid var(--brand)}
+  .day.has{background:var(--brand-soft)}
+  .day .hrs{font-size:12px;font-weight:700;color:var(--brand);align-self:flex-end}
+  .day .dots{display:flex;gap:2px;flex-wrap:wrap}
+  .day .dots i{width:7px;height:7px;border-radius:50%}
+  .year{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+  .mini{background:var(--bg);border-radius:10px;padding:8px}
+  .mini h3{font-size:13px;margin:0 0 6px;display:flex;justify-content:space-between}
+  .mini .grid7{gap:2px}
+  .mini .md{aspect-ratio:1;border-radius:4px;font-size:9px;display:flex;align-items:center;justify-content:center;color:var(--muted);border:0;background:transparent;padding:0}
+  .mini .md.out{opacity:.25;pointer-events:none}
+  .mini .md.l1{background:#bfe3d5;color:#13463a}.mini .md.l2{background:#7cc7ab;color:#0d3a2f}.mini .md.l3{background:#2f9d7a;color:#fff}.mini .md.l4{background:#1f6f5c;color:#fff}
+  .mini .md.today{outline:2px solid var(--brand)}
+
+  /* entries */
+  .entry{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}
+  .entry:last-child{border-bottom:0}
+  .badge{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;color:#fff;white-space:nowrap}
+  .entry .h{font-weight:800;font-size:18px;min-width:52px;text-align:center}
+  .entry .t{font-weight:600}
+  .entry .meta{font-size:13px;color:var(--muted)}
+  .iconbtn{border:0;background:none;color:var(--muted);font-size:18px;padding:4px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:6px 12px;font-size:14px}
+  .chip.on{color:#fff;border-color:transparent}
+  .bar-row{display:flex;align-items:center;gap:8px;margin:8px 0}
+  .bar-row .name{width:110px;font-size:14px}
+  .bar-row .bar{flex:1;height:12px;background:var(--bg);border-radius:999px;overflow:hidden}
+  .bar-row .bar span{display:block;height:100%;border-radius:999px}
+  .bar-row .val{width:70px;text-align:left;font-size:14px;font-weight:700}
+  .month-bars{display:flex;align-items:flex-end;gap:4px;height:140px;padding-top:16px}
+  .month-bars .mb{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:11px;color:var(--muted)}
+  .month-bars .mb span.col{width:100%;max-width:28px;background:var(--brand);border-radius:6px 6px 2px 2px;min-height:2px}
+  .month-bars .mb b{font-size:11px;color:var(--ink)}
+
+  /* sheet */
+  .backdrop{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:20;display:none}
+  .backdrop.show{display:block}
+  .sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;background:var(--card);border-radius:18px 18px 0 0;max-height:92vh;overflow:auto;padding:16px 16px calc(16px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .22s ease;max-width:760px;margin:0 auto}
+  .sheet:not(.show){visibility:hidden;transition:transform .22s ease,visibility 0s .22s}
+  .sheet.show{transform:none}
+  .sheet .grab{width:44px;height:5px;border-radius:9px;background:var(--line);margin:-4px auto 10px}
+  .typepick{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px}
+  .typepick button{border:2px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:10px 6px;font-size:14px}
+  .typepick button.on{color:#fff}
+  .quick{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .quick button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:6px 10px}
+  .fab{position:fixed;left:18px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:7;width:58px;height:58px;border-radius:50%;border:0;background:var(--brand);color:#fff;font-size:30px;box-shadow:0 6px 16px rgba(0,0,0,.25)}
+  .toast{position:fixed;bottom:calc(90px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:10px;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none;font-size:14px}
+  .toast.show{opacity:1}
+  .empty-state{text-align:center;color:var(--muted);padding:20px 0}
+  .type-edit{display:flex;gap:6px;align-items:center;margin:6px 0}
+  .type-edit input[type=color]{width:44px;height:40px;padding:2px}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <h1>⏱️ שעות מלגה · תוצרת הארץ</h1>
+  <span class="pill" id="hdrTotal">0 ש׳</span>
+</header>
+
+<main>
+  <!-- CALENDAR -->
+  <section class="view active" id="view-cal">
+    <div class="card" id="progressCard"></div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px">
+        <div class="seg"><button id="segMonth" class="on">חודש</button><button id="segYear">שנה</button></div>
+        <button class="btn small ghost" id="btnToday">היום</button>
+      </div>
+      <div id="calMonth">
+        <div class="cal-head">
+          <button class="navbtn" id="prevM" aria-label="חודש קודם">→</button>
+          <h2 id="monthTitle"></h2>
+          <button class="navbtn" id="nextM" aria-label="חודש הבא">←</button>
+        </div>
+        <div class="grid7" id="dowRow"></div>
+        <div class="grid7" id="monthGrid" style="margin-top:4px"></div>
+        <div class="muted" id="monthSum" style="margin-top:10px;font-size:14px"></div>
+      </div>
+      <div id="calYear" class="hidden"><div class="year" id="yearGrid"></div></div>
+    </div>
+  </section>
+
+  <!-- SUMMARY -->
+  <section class="view" id="view-sum">
+    <div class="card" id="sumTotals"></div>
+    <div class="card"><h2>לפי סוג פעילות</h2><div id="sumByType"></div></div>
+    <div class="card"><h2>לפי חודש</h2><div class="month-bars" id="sumByMonth"></div></div>
+    <div class="card">
+      <h2>כל הרישומים</h2>
+      <input id="search" placeholder="חיפוש לפי שם פעילות / הערה…">
+      <div class="chips" id="filterChips" style="margin-top:8px"></div>
+      <div class="row" style="margin-top:8px">
+        <div class="grow"><label>מתאריך</label><input type="date" id="fFrom"></div>
+        <div class="grow"><label>עד תאריך</label><input type="date" id="fTo"></div>
+      </div>
+      <div class="muted" id="filterSum" style="margin:10px 0 0;font-weight:600"></div>
+      <div id="allList"></div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section class="view" id="view-set">
+    <div class="card">
+      <h2>שנת המלגה</h2>
+      <div class="row">
+        <div class="grow"><label>תאריך התחלה</label><input type="date" id="sStart"></div>
+        <div class="grow"><label>תאריך סיום</label><input type="date" id="sEnd"></div>
+      </div>
+      <label>יעד שעות</label>
+      <input type="number" id="sTarget" min="0" step="1" inputmode="numeric">
+      <div class="row" style="margin-top:12px"><button class="btn" id="saveSettings">שמירה</button></div>
+    </div>
+    <div class="card">
+      <h2>סוגי פעילות</h2>
+      <div class="muted" style="font-size:13px">אפשר לשנות שם וצבע, להוסיף סוגים, ולהגדיר יעד שעות לסוג (לא חובה).</div>
+      <div id="typesEdit"></div>
+      <div class="row" style="margin-top:8px"><button class="btn small ghost" id="addType">+ סוג חדש</button><button class="btn small" id="saveTypes">שמירת סוגים</button></div>
+    </div>
+    <div class="card">
+      <h2>גיבוי וייצוא</h2>
+      <div class="muted" style="font-size:13px;margin-bottom:8px">הנתונים נשמרים במכשיר הזה. כדאי לגבות מדי פעם (קובץ JSON) – ואפשר לשחזר ממנו גם במכשיר אחר.</div>
+      <div class="row">
+        <button class="btn small" id="exportCsv">ייצוא לאקסל (CSV)</button>
+        <button class="btn small ghost" id="exportJson">גיבוי (JSON)</button>
+        <button class="btn small ghost" id="importJsonBtn">שחזור מגיבוי</button>
+        <input type="file" id="importJson" accept="application/json,.json" class="hidden">
+      </div>
+    </div>
+    <div class="card" id="installCard">
+      <h2>התקנה כאפליקציה</h2>
+      <div class="muted" style="font-size:13px;margin-bottom:8px" id="installHint">בכרום: תפריט ⋮ ← "הוספה למסך הבית" / "התקנת אפליקציה".</div>
+      <button class="btn small hidden" id="installBtn">📲 התקנה למסך הבית</button>
+    </div>
+    <div class="card">
+      <h2>איפוס</h2>
+      <button class="btn small danger" id="wipe">מחיקת כל הנתונים</button>
+    </div>
+  </section>
+</main>
+
+<button class="fab" id="fab" aria-label="הוספת שעות">+</button>
+
+<nav class="tabs">
+  <button data-view="cal" class="active"><span class="ic">📅</span>לוח שנה</button>
+  <button data-view="sum"><span class="ic">📊</span>סיכום</button>
+  <button data-view="set"><span class="ic">⚙️</span>הגדרות</button>
+</nav>
+
+<!-- Day sheet -->
+<div class="backdrop" id="backdrop"></div>
+<div class="sheet" id="sheet">
+  <div class="grab"></div>
+  <div class="row" style="justify-content:space-between">
+    <h2 id="sheetTitle" style="margin:0;font-size:18px"></h2>
+    <button class="iconbtn" id="closeSheet" aria-label="סגירה">✕</button>
+  </div>
+  <div id="dayEntries" style="margin-top:6px"></div>
+
+  <div class="card" style="margin-top:12px;background:var(--bg)">
+    <h2 id="formTitle">הוספת פעילות</h2>
+    <label>תאריך</label>
+    <input type="date" id="fDate">
+    <label>סוג פעילות</label>
+    <div class="typepick" id="typePick"></div>
+    <label>שם הפעילות</label>
+    <input id="fName" placeholder="למשל: מפגש שבועי, חלוקת סלי מזון, סמינר פתיחה…" list="nameSuggest" autocomplete="off">
+    <datalist id="nameSuggest"></datalist>
+    <div class="row">
+      <div class="grow"><label>משעה (לא חובה)</label><input type="time" id="fFromT"></div>
+      <div class="grow"><label>עד שעה (לא חובה)</label><input type="time" id="fToT"></div>
+    </div>
+    <label>כמה שעות</label>
+    <input type="number" id="fHours" min="0" step="0.25" inputmode="decimal" placeholder="למשל 2.5">
+    <div class="quick" id="quickH"></div>
+    <label>הערה (לא חובה)</label>
+    <textarea id="fNote"></textarea>
+    <div class="row" style="margin-top:12px">
+      <button class="btn grow" id="saveEntry">שמירה</button>
+      <button class="btn ghost hidden" id="cancelEdit">ביטול עריכה</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
