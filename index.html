@@ -52,6 +52,13 @@
   .progress{height:14px;background:var(--brand-soft);border-radius:999px;overflow:hidden;display:flex}
   .progress > span{height:100%}
   .big{font-size:30px;font-weight:800}
+  .progress-wrap{position:relative;margin-bottom:22px}
+  .marker{position:absolute;top:3px;bottom:-5px;width:3px;margin-right:-1.5px;background:var(--ink);border-radius:2px}
+  .marker::after{content:'היום';position:absolute;top:22px;transform:translateX(50%);right:0;font-size:10px;color:var(--muted);font-style:normal;white-space:nowrap}
+  .pace{margin-top:12px;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.55}
+  .pace .pt{display:block;font-size:15px;margin-bottom:2px;font-weight:800}
+  .pace.good{background:#e1f3ea;color:#124a35}.pace.ok{background:#e6effa;color:#163d66}.pace.bad{background:#fbe7e3;color:#6e1f17}.pace.neutral{background:var(--bg)}
+  @media (prefers-color-scheme: dark){.pace.good{background:#183a2c;color:#cdeedd}.pace.ok{background:#1a2c42;color:#cfe1f6}.pace.bad{background:#3e1f1b;color:#f6d3cd}}
   .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
   .stat{background:var(--bg);border-radius:10px;padding:8px;text-align:center}
   .stat b{display:block;font-size:18px}
@@ -221,12 +228,12 @@
         <div class="grow"><label>תאריך סיום</label><input type="date" id="sEnd"></div>
       </div>
       <label>יעד שעות</label>
-      <input type="number" id="sTarget" min="0" step="1" inputmode="numeric">
+      <input type="number" id="sTarget" min="1" step="1" inputmode="numeric" placeholder="240">
       <div class="row" style="margin-top:12px"><button class="btn" id="saveSettings">שמירה</button></div>
     </div>
     <div class="card">
       <h2>סוגי פעילות</h2>
-      <div class="muted" style="font-size:13px">אפשר לשנות שם וצבע, להוסיף סוגים, ולהגדיר יעד שעות לסוג (לא חובה).</div>
+      <div class="muted" style="font-size:13px">אפשר לשנות שם וצבע ולהוסיף סוגים. היעד הוא על סך כל השעות, בלי קשר לסוג.</div>
       <div id="typesEdit"></div>
       <div class="row" style="margin-top:8px"><button class="btn small ghost" id="addType">+ סוג חדש</button><button class="btn small" id="saveTypes">שמירת סוגים</button></div>
     </div>

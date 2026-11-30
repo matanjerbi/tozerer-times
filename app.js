@@ -13,7 +13,7 @@ function defaultState() {
   // Default: academic year (Oct–Sep) that contains today
   const y = now.getMonth() >= 9 ? now.getFullYear() : now.getFullYear() - 1;
   return {
-    settings: { start: `${y}-10-01`, end: `${y + 1}-09-30`, target: null },
+    settings: { start: `${y}-10-01`, end: `${y + 1}-09-30`, target: 240 },
     types: DEFAULT_TYPES.map(t => ({ ...t })),
     entries: [],
   };
@@ -22,7 +22,7 @@ function normalize(s) {
   const d = defaultState();
   if (!s || typeof s !== 'object') return d;
   return {
-    settings: { ...d.settings, ...(s.settings || {}) },
+    settings: { ...d.settings, ...(s.settings || {}), target: Number(s.settings?.target) > 0 ? Number(s.settings.target) : 240 },
     types: Array.isArray(s.types) && s.types.length ? s.types : d.types,
     entries: Array.isArray(s.entries) ? s.entries : [],
   };
@@ -186,19 +186,61 @@ function renderProgress() {
   if (target) html += `<span class="grow"></span><b style="color:var(--brand)">${Math.min(100, Math.round(total / target * 100))}%</b>`;
   html += `</div>`;
   if (target) {
-    html += `<div class="progress" style="margin-top:8px">${segs}</div>`;
     const left = Math.max(0, target - total);
     const perWeek = weeksLeft > 0 ? left / weeksLeft : left;
+    // ---- Pace vs. time ----
+    const elapsed = today < startD ? 0 : today > endD ? daysTotal : Math.round((today - startD) / 864e5) + 1;
+    const expected = target * elapsed / daysTotal;            // where you "should" be today
+    const expPct = Math.min(100, expected / target * 100);
+    html += `<div class="progress-wrap"><div class="progress" style="margin-top:8px">${segs}</div>
+      ${elapsed > 0 && elapsed < daysTotal ? `<i class="marker" style="right:${expPct}%" title="איפה צריך להיות היום"></i>` : ''}</div>`;
     html += `<div class="stats">
       <div class="stat"><b>${fmtH(left)}</b><small>נשאר להשלים</small></div>
       <div class="stat"><b>${daysLeft}</b><small>ימים לסיום</small></div>
-      <div class="stat"><b>${left > 0 ? fmtH(Math.ceil(perWeek * 4) / 4) : '✓'}</b><small>${left > 0 ? 'שעות בשבוע נדרשות' : 'הושלם!'}</small></div>
+      <div class="stat"><b>${left > 0 ? fmtH(Math.round(perWeek * 10) / 10) : '✓'}</b><small>${left > 0 ? 'שעות בשבוע נדרשות מעכשיו' : 'הושלם!'}</small></div>
     </div>`;
+    html += pacePanel({ total, target, left, elapsed, daysTotal, daysLeft, expected, today, endD });
   } else {
     html += `<div class="muted" style="font-size:13px;margin-top:6px">💡 אפשר להגדיר יעד שעות בלשונית <b>הגדרות</b> כדי לראות כמה נשאר.</div>`;
   }
   html += `<div class="muted" style="font-size:12px;margin-top:8px">תקופת המלגה: ${fmtDateShort(state.settings.start)} – ${fmtDateShort(state.settings.end)} (${daysTotal} ימים)</div>`;
   $('progressCard').innerHTML = html;
+}
+
+function pacePanel({ total, target, left, elapsed, daysTotal, daysLeft, expected, today, endD }) {
+  if (elapsed === 0) return `<div class="pace neutral"><span class="pt">⏳ שנת המלגה עוד לא התחילה</span><div>כדי לעמוד ב-${fmtH(target)} שעות צריך בממוצע ${fmtH(Math.round(target / (daysTotal / 7) * 10) / 10)} שעות בשבוע.</div></div>`;
+  if (left <= 0) return `<div class="pace good"><span class="pt">🎉 עמדת ביעד!</span><div>צברת ${fmtH(total)} שעות מתוך ${fmtH(target)}.</div></div>`;
+  if (daysLeft === 0) return `<div class="pace bad"><span class="pt">תקופת המלגה הסתיימה</span><div>חסרו ${fmtH(left)} שעות להשלמת היעד.</div></div>`;
+
+  const perDayTarget = target / daysTotal;
+  const diff = total - expected;                       // + ahead, − behind
+  const diffDays = Math.round(Math.abs(diff) / perDayTarget);
+  const tol = Math.max(2, target * 0.02);
+  const status = diff > tol ? 'good' : diff < -tol ? 'bad' : 'ok';
+  const curWeek = total / elapsed * 7;                 // your average so far
+  const needWeek = left / (daysLeft / 7);              // needed from now on
+  const months = d => { const m = d / 30.44; return m < 1 ? `${Math.round(d)} ימים` : `${fmtH(Math.round(m * 10) / 10)} חודשים`; };
+
+  let title, line;
+  if (status === 'good') { title = `🚀 אתה מקדים את הקצב ב-${fmtH(Math.round(diff * 10) / 10)} שעות`; line = `זה בערך ${diffDays} ימים לפני הלוח.`; }
+  else if (status === 'bad') { title = `⚠️ אתה בפיגור של ${fmtH(Math.round(-diff * 10) / 10)} שעות`; line = `זה בערך ${diffDays} ימים אחרי הלוח.`; }
+  else { title = '✅ אתה בדיוק בקצב'; line = ''; }
+
+  let proj = '';
+  if (total > 0) {
+    const daysNeeded = left / (total / elapsed);
+    const finish = new Date(today.getTime() + daysNeeded * 864e5);
+    const gap = Math.round((endD - finish) / 864e5);
+    proj = `<div>📅 בקצב הנוכחי תסיים ב-<b>${fmtDateShort(iso(finish))}</b> – ${gap >= 0 ? `${months(gap)} לפני הסוף` : `<b>${months(-gap)} אחרי הסוף</b>`}.</div>`;
+  } else {
+    proj = `<div>עוד לא נרשמו שעות.</div>`;
+  }
+  return `<div class="pace ${status}">
+    <span class="pt">${title}</span>
+    <div>עברו ${elapsed} מתוך ${daysTotal} ימים (${Math.round(elapsed / daysTotal * 100)}%). לפי הלוח היית צריך להיות על ~${fmtH(Math.round(expected))} שעות, ויש לך ${fmtH(total)}. ${line}</div>
+    ${proj}
+    <div>⏱️ הקצב שלך עד עכשיו: <b>${fmtH(Math.round(curWeek * 10) / 10)}</b> ש׳/שבוע · נדרש מעכשיו: <b>${fmtH(Math.round(needWeek * 10) / 10)}</b> ש׳/שבוע${status === 'bad' ? ` (עוד ${fmtH(Math.round((needWeek - curWeek) * 10) / 10)} בשבוע)` : ''}.</div>
+  </div>`;
 }
 
 /* ===== Month view ===== */
@@ -279,15 +321,14 @@ function renderSummary() {
     <div class="muted" style="font-size:13px;margin-top:4px">${fmtH(total)} / ${fmtH(target)} (${Math.round(total / target * 100)}%)</div>` : ''}`;
 
   // by type
-  const max = Math.max(1, ...state.types.map(t => Math.max(sum(ents.filter(e => e.type === t.id)), Number(t.target) || 0)));
+  const max = Math.max(1, ...state.types.map(t => sum(ents.filter(e => e.type === t.id))));
   const known = new Set(state.types.map(t => t.id));
   const orphan = ents.filter(e => !known.has(e.type));
   let bt = state.types.map(t => {
     const h = sum(ents.filter(e => e.type === t.id));
-    const tt = Number(t.target) || 0;
     return `<div class="bar-row"><span class="name"><span class="badge" style="background:${t.color}">${esc(t.name)}</span></span>
       <span class="bar"><span style="width:${(h / max) * 100}%;background:${t.color}"></span></span>
-      <span class="val">${fmtH(h)}${tt ? `<span class="muted" style="font-weight:400">/${fmtH(tt)}</span>` : ''}</span></div>`;
+      <span class="val">${fmtH(h)}</span></div>`;
   }).join('');
   if (orphan.length) bt += `<div class="muted" style="font-size:13px">ללא סוג (סוג שנמחק): ${fmtH(sum(orphan))} ש׳</div>`;
   $('sumByType').innerHTML = bt;
@@ -437,7 +478,6 @@ function renderTypesEdit(types) {
   $('typesEdit').innerHTML = types.map((t, i) => `<div class="type-edit" data-i="${i}" data-id="${t.id}">
     <input type="color" value="${t.color}" class="tc">
     <input class="tn grow" value="${esc(t.name)}" placeholder="שם הסוג">
-    <input class="tt" type="number" min="0" step="1" value="${t.target ?? ''}" placeholder="יעד" style="width:80px">
     <button class="iconbtn tdel" aria-label="מחיקת סוג">🗑️</button>
   </div>`).join('');
 }
@@ -446,7 +486,7 @@ function readTypesEdit() {
     id: row.dataset.id,
     name: row.querySelector('.tn').value.trim(),
     color: row.querySelector('.tc').value,
-    target: row.querySelector('.tt').value ? Number(row.querySelector('.tt').value) : null,
+    target: null,
   }));
 }
 
@@ -546,7 +586,8 @@ $('saveSettings').onclick = () => {
   const s = $('sStart').value, e = $('sEnd').value, t = $('sTarget').value;
   if (!s || !e) return toast('צריך תאריך התחלה וסיום');
   if (s > e) return toast('תאריך ההתחלה אחרי תאריך הסיום');
-  state.settings = { start: s, end: e, target: t === '' ? null : Number(t) };
+  if (!(Number(t) > 0)) return toast('צריך יעד שעות גדול מ-0');
+  state.settings = { start: s, end: e, target: Number(t) };
   save(); viewMonth = null; renderAll(); toast('נשמר ✓');
 };
 $('addType').onclick = () => {
