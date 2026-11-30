@@ -369,7 +369,7 @@ function filteredEntries() {
     (!q || (e.name || '').toLowerCase().includes(q) || (e.note || '').toLowerCase().includes(q))
   ).sort((a, b) => b.date.localeCompare(a.date) || (b.from || '').localeCompare(a.from || ''));
 }
-function entryHtml(e, showDate) {
+function entryHtml(e, showDate, actions = true) {
   const t = typeById(e.type);
   return `<div class="entry">
     <div class="h" style="color:${t.color}">${fmtH(e.hours)}<div class="muted" style="font-size:11px;font-weight:400">שעות</div></div>
@@ -379,8 +379,8 @@ function entryHtml(e, showDate) {
         ${showDate ? ` · ${fmtDateShort(e.date)}` : ''}${e.from && e.to ? ` · ${e.from}–${e.to}` : ''}</div>
       ${e.note ? `<div class="meta" style="margin-top:2px">${esc(e.note)}</div>` : ''}
     </div>
-    <button class="iconbtn" data-edit="${e.id}" aria-label="עריכה">✏️</button>
-    <button class="iconbtn" data-del="${e.id}" aria-label="מחיקה">🗑️</button>
+    ${actions ? `<button class="iconbtn" data-edit="${e.id}" aria-label="עריכה">✏️</button>
+    <button class="iconbtn" data-del="${e.id}" aria-label="מחיקה">🗑️</button>` : ''}
   </div>`;
 }
 function renderList() {
@@ -391,11 +391,14 @@ function renderList() {
 
 /* ===== Sheet (day + form) ===== */
 let sheetDate = null, editingId = null, pickedType = null;
-function openSheet(date, editId) {
+// sheetMode: 'view' = read-only list of the day's entries; 'manage' = entries with edit/delete icons; 'form' = add/edit form open
+let sheetMode = 'form';
+function openSheet(date, editId, forceForm) {
   sheetDate = date || todayIso();
   editingId = null;
   resetForm(sheetDate);
   if (editId) startEdit(editId);
+  sheetMode = (editId || forceForm || !entriesOn(sheetDate).length) ? 'form' : 'view';
   renderSheet();
   $('backdrop').classList.add('show');
   $('sheet').classList.add('show');
@@ -404,10 +407,14 @@ function closeSheet() { $('backdrop').classList.remove('show'); $('sheet').class
 function renderSheet() {
   $('sheetTitle').textContent = fmtDateLong(sheetDate);
   const ents = entriesOn(sheetDate);
+  if (!ents.length) sheetMode = 'form';
   $('dayEntries').innerHTML = ents.length
-    ? ents.map(e => entryHtml(e, false)).join('') + `<div class="muted" style="font-size:14px;margin-top:6px">סה״כ ביום: <b>${fmtH(sum(ents))}</b> שעות</div>`
+    ? ents.map(e => entryHtml(e, false, sheetMode !== 'view')).join('') + `<div class="muted" style="font-size:14px;margin-top:6px">סה״כ ביום: <b>${fmtH(sum(ents))}</b> שעות</div>`
     : `<div class="muted" style="font-size:14px">אין פעילות רשומה ביום הזה.</div>`;
   if (!inRange(sheetDate)) $('dayEntries').innerHTML += `<div style="color:var(--danger);font-size:13px;margin-top:6px">⚠️ התאריך מחוץ לתקופת המלגה שהוגדרה – לא ייכלל בסיכום.</div>`;
+  $('entryForm').classList.toggle('hidden', sheetMode !== 'form');
+  $('viewActions').classList.toggle('hidden', sheetMode === 'form');
+  $('btnEditDay').classList.toggle('hidden', sheetMode !== 'view');
 }
 function renderTypePick() {
   $('typePick').innerHTML = state.types.map(t =>
@@ -574,7 +581,15 @@ $('yearGrid').addEventListener('click', e => {
   if (m) { e.preventDefault(); const [y, mo] = m.dataset.month.split('-').map(Number); viewMonth = new Date(y, mo, 1); $('segMonth').click(); return; }
   const b = e.target.closest('[data-date]'); if (b) openSheet(b.dataset.date);
 });
-$('fab').onclick = () => openSheet(todayIso());
+$('fab').onclick = () => openSheet(todayIso(), null, true);
+$('btnEditDay').onclick = () => {
+  const ents = entriesOn(sheetDate);
+  if (ents.length === 1) { startEdit(ents[0].id); sheetMode = 'form'; }
+  else sheetMode = 'manage'; // pick which entry to edit/delete
+  renderSheet();
+  if (sheetMode === 'form') $('formTitle').scrollIntoView({ behavior: 'smooth' });
+};
+$('btnAddDay').onclick = () => { editingId = null; resetForm(sheetDate); sheetMode = 'form'; renderSheet(); $('formTitle').scrollIntoView({ behavior: 'smooth' }); };
 $('backdrop').onclick = closeSheet;
 $('closeSheet').onclick = closeSheet;
 $('typePick').addEventListener('click', e => { const b = e.target.closest('[data-type]'); if (!b) return; pickedType = b.dataset.type; renderTypePick(); renderNameSuggest(); });
@@ -584,10 +599,10 @@ $('fDate').addEventListener('change', () => { if ($('fDate').value && !editingId
 $('quickH').innerHTML = [0.5, 1, 1.5, 2, 3, 4, 5, 8].map(h => `<button data-h="${h}">${h}</button>`).join('');
 $('quickH').addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (b) $('fHours').value = b.dataset.h; });
 $('saveEntry').onclick = saveEntry;
-$('cancelEdit').onclick = () => { editingId = null; resetForm(sheetDate); };
+$('cancelEdit').onclick = () => { editingId = null; resetForm(sheetDate); if (entriesOn(sheetDate).length) sheetMode = 'view'; renderSheet(); };
 function listClicks(e) {
   const ed = e.target.closest('[data-edit]'), dl = e.target.closest('[data-del]');
-  if (ed) { const en = state.entries.find(x => x.id === ed.dataset.edit); if (!$('sheet').classList.contains('show')) openSheet(en.date, en.id); else { startEdit(en.id); renderSheet(); } $('formTitle').scrollIntoView({ behavior: 'smooth' }); }
+  if (ed) { const en = state.entries.find(x => x.id === ed.dataset.edit); if (!$('sheet').classList.contains('show')) openSheet(en.date, en.id); else { startEdit(en.id); sheetMode = 'form'; renderSheet(); } $('formTitle').scrollIntoView({ behavior: 'smooth' }); }
   if (dl) deleteEntry(dl.dataset.del);
 }
 $('dayEntries').addEventListener('click', listClicks);

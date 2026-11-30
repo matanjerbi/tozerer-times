@@ -307,8 +307,12 @@
     <button class="iconbtn" id="closeSheet" aria-label="סגירה">✕</button>
   </div>
   <div id="dayEntries" style="margin-top:6px"></div>
+  <div class="row hidden" id="viewActions" style="margin-top:12px">
+    <button class="btn ghost grow" id="btnEditDay">✏️ עריכה</button>
+    <button class="btn grow" id="btnAddDay">+ הוספת פעילות</button>
+  </div>
 
-  <div class="card" style="margin-top:12px;background:var(--bg)">
+  <div class="card" id="entryForm" style="margin-top:12px;background:var(--bg)">
     <h2 id="formTitle">הוספת פעילות</h2>
     <label>תאריך</label>
     <input type="date" id="fDate">
