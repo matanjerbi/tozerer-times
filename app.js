@@ -8,12 +8,11 @@ const DEFAULT_TYPES = [
   { id: 'trip',    name: 'טיול',          color: '#e08a1e', target: null },
   { id: 'other',   name: 'אחר',           color: '#7b8580', target: null },
 ];
+const DEFAULT_START = '2026-10-01', DEFAULT_END = '2027-08-02';
 function defaultState() {
-  const now = new Date();
-  // Default: academic year (Oct–Sep) that contains today
-  const y = now.getMonth() >= 9 ? now.getFullYear() : now.getFullYear() - 1;
+  // Default scholarship period (Tozeret HaAretz 2026–27)
   return {
-    settings: { start: `${y}-10-01`, end: `${y + 1}-09-30`, target: 240 },
+    settings: { start: DEFAULT_START, end: DEFAULT_END, target: 240 },
     types: DEFAULT_TYPES.map(t => ({ ...t })),
     entries: [],
   };
@@ -21,6 +20,8 @@ function defaultState() {
 function normalize(s) {
   const d = defaultState();
   if (!s || typeof s !== 'object') return d;
+  // Users still on the old automatic default period move to the official one
+  if (s.settings && s.settings.start === '2026-10-01' && s.settings.end === '2027-09-30') s.settings.end = DEFAULT_END;
   return {
     settings: { ...d.settings, ...(s.settings || {}), target: Number(s.settings?.target) > 0 ? Number(s.settings.target) : 240 },
     types: Array.isArray(s.types) && s.types.length ? s.types : d.types,
