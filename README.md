@@ -13,3 +13,7 @@
 
 ## פריסה
 - Cloudflare Pages – אוטומטית דרך `.github/workflows/cloudflare.yml` בכל push ל-main (דורש secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID).
+
+## משתמשים
+- הרשמה/התחברות עם שם משתמש וסיסמה; הנתונים של כל משתמש נשמרים ב-Cloudflare D1 (`tozeret-db`) ונגישים רק עם הטוקן שלו.
+- API: `functions/api/[[path]].js` (Pages Functions). סכמה: `schema.sql`.

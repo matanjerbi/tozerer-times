@@ -18,23 +18,113 @@ function defaultState() {
     entries: [],
   };
 }
-function load() {
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (!raw) return defaultState();
-    const s = JSON.parse(raw);
-    const d = defaultState();
-    return {
-      settings: { ...d.settings, ...(s.settings || {}) },
-      types: Array.isArray(s.types) && s.types.length ? s.types : d.types,
-      entries: Array.isArray(s.entries) ? s.entries : [],
-    };
-  } catch (e) { return defaultState(); }
+function normalize(s) {
+  const d = defaultState();
+  if (!s || typeof s !== 'object') return d;
+  return {
+    settings: { ...d.settings, ...(s.settings || {}) },
+    types: Array.isArray(s.types) && s.types.length ? s.types : d.types,
+    entries: Array.isArray(s.entries) ? s.entries : [],
+  };
 }
-let state = load();
+let state = defaultState();
+
+/* ===== Auth + cloud sync ===== */
+const AUTH_KEY = 'tozeret-auth';
+let auth = (() => { try { return JSON.parse(localStorage.getItem(AUTH_KEY)) || null; } catch { return null; } })();
+const cacheKey = () => `${KEY}:u:${auth.user.username.toLowerCase()}`;
+const dirtyKey = () => `${cacheKey()}:dirty`;
+
+async function api(path, opts = {}) {
+  const headers = { 'content-type': 'application/json' };
+  if (auth?.token) headers.authorization = `Bearer ${auth.token}`;
+  const r = await fetch('/api' + path, { method: opts.method || 'GET', headers, body: opts.body ? JSON.stringify(opts.body) : undefined });
+  let data = {}; try { data = await r.json(); } catch {}
+  if (r.status === 401 && auth?.token && path !== '/login' && path !== '/password') { logoutLocal(); throw new Error(data.error || 'צריך להתחבר מחדש'); }
+  if (!r.ok) throw new Error(data.error || `שגיאה (${r.status})`);
+  return data;
+}
+function setSync(st) {
+  const p = $('syncPill');
+  p.classList.toggle('err', st === 'err');
+  p.textContent = st === 'ok' ? '☁️✓' : st === 'saving' ? '☁️…' : '⚠️ לא מסונכרן';
+  p.title = st === 'ok' ? 'שמור בענן' : st === 'saving' ? 'שומר…' : 'לא נשמר בענן – ינסה שוב אוטומטית';
+}
+let syncTimer = null, syncing = false;
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(state)); }
-  catch (e) { toast('שגיאה בשמירה – ייתכן שהזיכרון מלא'); }
+  if (!auth) return;
+  try { localStorage.setItem(cacheKey(), JSON.stringify(state)); localStorage.setItem(dirtyKey(), '1'); } catch (e) {}
+  setSync('saving');
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(pushNow, 500);
+}
+async function pushNow() {
+  if (!auth || syncing) { if (syncing) syncTimer = setTimeout(pushNow, 800); return; }
+  syncing = true;
+  try {
+    await api('/data', { method: 'PUT', body: { data: state } });
+    localStorage.removeItem(dirtyKey());
+    setSync('ok');
+  } catch (e) {
+    if (auth) { setSync('err'); clearTimeout(syncTimer); syncTimer = setTimeout(pushNow, 15000); }
+  } finally { syncing = false; }
+}
+window.addEventListener('online', () => { if (auth && localStorage.getItem(dirtyKey())) pushNow(); });
+
+async function loadUserData() {
+  // Show cached copy immediately (fast + offline), then fetch from server
+  try { const c = localStorage.getItem(cacheKey()); if (c) state = normalize(JSON.parse(c)); } catch {}
+  viewMonth = null; renderAll();
+  try {
+    const { data } = await api('/data');
+    if (localStorage.getItem(dirtyKey())) { pushNow(); return; } // local changes not yet uploaded win
+    if (data) { state = normalize(data); setSync('ok'); }
+    else {
+      // New account: offer to import data from the earlier single-user version on this device
+      let legacy = null; try { legacy = JSON.parse(localStorage.getItem(KEY)); } catch {}
+      if (legacy?.entries?.length && confirm(`נמצאו במכשיר ${legacy.entries.length} רישומים מגרסה קודמת. לייבא אותם לחשבון שלך?`)) {
+        state = normalize(legacy); localStorage.removeItem(KEY);
+      } else state = defaultState();
+      save();
+    }
+    try { localStorage.setItem(cacheKey(), JSON.stringify(state)); } catch {}
+    viewMonth = null; renderAll();
+    if (currentView === 'set') renderSettings();
+  } catch (e) {
+    if (auth) { setSync('err'); toast('אין חיבור – מוצגים הנתונים השמורים במכשיר'); }
+  }
+}
+function showAuth(show) { $('authScreen').classList.toggle('hidden', !show); }
+function logoutLocal() {
+  auth = null; localStorage.removeItem(AUTH_KEY);
+  state = defaultState(); clearTimeout(syncTimer);
+  showAuth(true);
+}
+let authMode = 'login';
+function setAuthMode(m) {
+  authMode = m;
+  $('tabLogin').classList.toggle('on', m === 'login'); $('tabRegister').classList.toggle('on', m === 'register');
+  $('nameWrap').classList.toggle('hidden', m === 'login'); $('pass2Wrap').classList.toggle('hidden', m === 'login');
+  $('aPass').autocomplete = m === 'login' ? 'current-password' : 'new-password';
+  $('authSubmit').textContent = m === 'login' ? 'התחברות' : 'יצירת חשבון';
+  $('authErr').textContent = '';
+}
+async function submitAuth(e) {
+  e.preventDefault();
+  const username = $('aUser').value.trim(), password = $('aPass').value;
+  $('authErr').textContent = '';
+  if (authMode === 'register' && password !== $('aPass2').value) { $('authErr').textContent = 'הסיסמאות לא תואמות'; return; }
+  $('authSubmit').disabled = true;
+  try {
+    const res = await api(authMode === 'login' ? '/login' : '/register', { method: 'POST', body: { username, password, displayName: $('aName').value.trim() } });
+    auth = { token: res.token, user: res.user };
+    localStorage.setItem(AUTH_KEY, JSON.stringify(auth));
+    $('aPass').value = ''; $('aPass2').value = '';
+    showAuth(false);
+    await loadUserData();
+    toast(`שלום ${auth.user.displayName} 👋`);
+  } catch (err) { $('authErr').textContent = err.message === 'Failed to fetch' ? 'אין חיבור לאינטרנט' : err.message; }
+  finally { $('authSubmit').disabled = false; }
 }
 
 /* ===== Helpers ===== */
@@ -337,6 +427,7 @@ function deleteEntry(id) {
 
 /* ===== Settings ===== */
 function renderSettings() {
+  if (auth) $('acctInfo').innerHTML = `מחובר/ת בתור <b>${esc(auth.user.displayName)}</b> <span class="muted">(@${esc(auth.user.username)})</span>`;
   $('sStart').value = state.settings.start;
   $('sEnd').value = state.settings.end;
   $('sTarget').value = state.settings.target ?? '';
@@ -488,6 +579,29 @@ $('wipe').onclick = () => {
   if (!confirm('בטוח? אין דרך חזרה.')) return;
   state = defaultState(); save(); viewMonth = null; renderAll(); renderSettings(); toast('נמחק');
 };
+$('deleteAccount').onclick = async () => {
+  if (!confirm('למחוק את החשבון וכל השעות שלו לצמיתות?')) return;
+  if (!confirm('בטוח? אין דרך חזרה.')) return;
+  try { await api('/account', { method: 'DELETE' }); localStorage.removeItem(cacheKey()); localStorage.removeItem(dirtyKey()); logoutLocal(); toast('החשבון נמחק'); }
+  catch (e) { toast(e.message); }
+};
+$('btnLogout').onclick = async () => {
+  if (localStorage.getItem(dirtyKey()) && !confirm('יש שינויים שעוד לא נשמרו בענן. להתנתק בכל זאת?')) return;
+  try { await api('/logout', { method: 'POST' }); } catch {}
+  try { localStorage.removeItem(cacheKey()); localStorage.removeItem(dirtyKey()); } catch {}
+  logoutLocal();
+  document.querySelector('nav.tabs button[data-view=cal]').click();
+};
+$('btnChangePass').onclick = () => $('passWrap').classList.toggle('hidden');
+$('savePass').onclick = async () => {
+  try {
+    await api('/password', { method: 'POST', body: { oldPassword: $('pOld').value, newPassword: $('pNew').value } });
+    $('pOld').value = ''; $('pNew').value = ''; $('passWrap').classList.add('hidden'); toast('הסיסמה עודכנה ✓');
+  } catch (e) { toast(e.message); }
+};
+$('tabLogin').onclick = () => setAuthMode('login');
+$('tabRegister').onclick = () => setAuthMode('register');
+$('authForm').addEventListener('submit', submitAuth);
 
 /* ===== PWA ===== */
 let deferredPrompt = null;
@@ -500,3 +614,5 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
 renderAll();
+if (auth?.token) { showAuth(false); loadUserData(); }
+else showAuth(true);

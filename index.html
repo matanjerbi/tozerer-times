@@ -124,13 +124,39 @@
   .type-edit{display:flex;gap:6px;align-items:center;margin:6px 0}
   .type-edit input[type=color]{width:44px;height:40px;padding:2px}
   .hidden{display:none!important}
+  .auth{position:fixed;inset:0;z-index:40;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto}
+  .auth-box{width:100%;max-width:380px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px}
+  .seg .grow{flex:1}
+  #syncPill.err{background:#b3362b}
 </style>
 </head>
 <body>
 <header>
   <h1>⏱️ שעות מלגה · תוצרת הארץ</h1>
+  <span class="pill" id="syncPill" title="מצב סנכרון">☁️</span>
   <span class="pill" id="hdrTotal">0 ש׳</span>
 </header>
+
+<!-- AUTH -->
+<div id="authScreen" class="auth hidden">
+  <div class="auth-box">
+    <div style="font-size:44px;text-align:center">⏱️</div>
+    <h1 style="text-align:center;font-size:22px;margin:4px 0 2px">שעות מלגה</h1>
+    <div class="muted" style="text-align:center;margin-bottom:14px">תוצרת הארץ · כל אחד והשעות שלו</div>
+    <div class="seg" style="display:flex;margin-bottom:6px"><button id="tabLogin" class="on grow">התחברות</button><button id="tabRegister" class="grow">הרשמה</button></div>
+    <form id="authForm" autocomplete="on">
+      <div id="nameWrap" class="hidden"><label>שם מלא (לתצוגה)</label><input id="aName" autocomplete="name"></div>
+      <label>שם משתמש</label>
+      <input id="aUser" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+      <label>סיסמה</label>
+      <input id="aPass" type="password" autocomplete="current-password" required>
+      <div id="pass2Wrap" class="hidden"><label>אימות סיסמה</label><input id="aPass2" type="password" autocomplete="new-password"></div>
+      <div id="authErr" style="color:var(--danger);font-size:14px;min-height:20px;margin-top:8px"></div>
+      <button class="btn" style="width:100%;margin-top:4px" id="authSubmit" type="submit">התחברות</button>
+    </form>
+    <div class="muted" style="font-size:12px;margin-top:12px;text-align:center">השעות של כל משתמש פרטיות – רק הוא רואה אותן.</div>
+  </div>
+</div>
 
 <main>
   <!-- CALENDAR -->
@@ -176,6 +202,19 @@
   <!-- SETTINGS -->
   <section class="view" id="view-set">
     <div class="card">
+      <h2>החשבון שלי</h2>
+      <div id="acctInfo" style="margin-bottom:10px"></div>
+      <div class="row">
+        <button class="btn small ghost" id="btnChangePass">שינוי סיסמה</button>
+        <button class="btn small" id="btnLogout">התנתקות</button>
+      </div>
+      <div id="passWrap" class="hidden" style="margin-top:8px">
+        <label>סיסמה נוכחית</label><input type="password" id="pOld" autocomplete="current-password">
+        <label>סיסמה חדשה</label><input type="password" id="pNew" autocomplete="new-password">
+        <button class="btn small" id="savePass" style="margin-top:8px">שמירת סיסמה</button>
+      </div>
+    </div>
+    <div class="card">
       <h2>שנת המלגה</h2>
       <div class="row">
         <div class="grow"><label>תאריך התחלה</label><input type="date" id="sStart"></div>
@@ -193,7 +232,7 @@
     </div>
     <div class="card">
       <h2>גיבוי וייצוא</h2>
-      <div class="muted" style="font-size:13px;margin-bottom:8px">הנתונים נשמרים במכשיר הזה. כדאי לגבות מדי פעם (קובץ JSON) – ואפשר לשחזר ממנו גם במכשיר אחר.</div>
+      <div class="muted" style="font-size:13px;margin-bottom:8px">הנתונים נשמרים בענן בחשבון שלך – אפשר להתחבר מכל מכשיר. אפשר גם להוריד גיבוי (JSON) או לייצא לאקסל.</div>
       <div class="row">
         <button class="btn small" id="exportCsv">ייצוא לאקסל (CSV)</button>
         <button class="btn small ghost" id="exportJson">גיבוי (JSON)</button>
@@ -208,7 +247,10 @@
     </div>
     <div class="card">
       <h2>איפוס</h2>
-      <button class="btn small danger" id="wipe">מחיקת כל הנתונים</button>
+      <div class="row">
+        <button class="btn small danger" id="wipe">מחיקת כל הרישומים</button>
+        <button class="btn small danger" id="deleteAccount">מחיקת החשבון</button>
+      </div>
     </div>
   </section>
 </main>

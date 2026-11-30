@@ -1,0 +1,8 @@
+name = "tozerer-times"
+pages_build_output_dir = "dist"
+compatibility_date = "2024-09-23"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "tozeret-db"
+database_id = "191ff2d2-917f-476b-a80b-50c32f315825"
