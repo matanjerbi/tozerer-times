@@ -33,3 +33,10 @@ jobs:
       - name: Deploy
         if: steps.chk.outputs.ok == 'true'
         run: npx --yes wrangler@3 pages deploy --branch main --commit-dirty=true
+      - name: Smoke test API (DB binding)
+        if: steps.chk.outputs.ok == 'true'
+        run: |
+          sleep 10
+          code=$(curl -s -o /tmp/r.json -w '%{http_code}' -X POST https://tozerer-times.pages.dev/api/login -H 'content-type: application/json' -d '{"username":"smoke-test-nouser","password":"x"}')
+          echo "status=$code"; cat /tmp/r.json; echo
+          test "$code" = "401"
