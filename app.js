@@ -450,10 +450,10 @@ function saveEntry() {
     toast(`נוספו ${fmtH(hours)} שעות ✓`);
   }
   save();
-  sheetDate = date;
   editingId = null;
-  resetForm(date);
-  renderSheet();
+  closeSheet();
+  // Jump the calendar to the month of the saved entry
+  const d = parseIso(date); viewMonth = new Date(d.getFullYear(), d.getMonth(), 1);
   renderAll();
 }
 function deleteEntry(id) {
