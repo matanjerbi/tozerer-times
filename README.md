@@ -12,5 +12,4 @@
 הנתונים נשמרים מקומית בדפדפן (localStorage).
 
 ## פריסה
-- GitHub Pages – אוטומטית דרך `.github/workflows/pages.yml` בכל push ל-main.
-- Cloudflare Pages – לחבר את הריפו, בלי פקודת build, תיקיית פלט `/`.
+- Cloudflare Pages – אוטומטית דרך `.github/workflows/cloudflare.yml` בכל push ל-main (דורש secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID).
